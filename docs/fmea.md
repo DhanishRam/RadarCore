@@ -1,0 +1,39 @@
+# Failure modes and recovery
+
+The two I/Q slots and the telemetry FIFO have different loss policies. A full acquisition pipeline drops the new release and keeps both occupied slots intact. A full UART FIFO loses an observation of the pipeline. A frame can therefore complete even when its result is absent from the UART stream. Use the final summary for both ledgers.
+
+The cases below are executable checks in [test_faults.py](../tests/test_faults.py). Run `make stress` and inspect each case under `evidence/runs/`. The tests use a synthetic sample bank and a FreeRTOS supervisor on the same emulated core as the worker. Severity below describes impact on the simulation. The table does not estimate field likelihood or hazard rates.
+
+| Failure and impact | Detection and response | Evidence and acceptance criterion |
+| --- | --- | --- |
+| Truncated input or out-of-bounds read could corrupt the signal | Check length, alignment, descriptor boundary and remaining bank size before copying | `truncated`, `offset`. Reject frame 3 with reason 1 or 3, then complete frames 4–10 |
+| Duplicate or ambiguous frame ID could replay an update | Check unsigned progress from the last and first admitted IDs | `duplicate`, `repeat_wrap`, `rollover`. Reject a duplicate and a walk around the counter. Accept ten genuine IDs spanning zero |
+| Invalid sample time could invalidate the tracker interval | Check consecutive timestamp progress and total bank span before handing a slot to DSP | `timestamp_duplicate`, `timestamp_reverse`, `timestamp_half`. Reject only frame 3 with reason 7. `rollover` crosses the timestamp boundary without a rejection |
+| Corrupt sample bytes and a misleading future ID could suppress later frames | Verify the checksum before committing either sequence or timestamp history | `checksum`, `checksum_poison`. One reason 4 rejection, nine completions in order |
+| Lost final software interrupt could leave READY data stranded indefinitely | IRQ0 clears the pending flag. Every five ticks the supervisor wakes the worker directly for an unacknowledged slot. The worker can also find it while draining prior work | `missed_irq`. Suppress the last IRQ. Require one miss, one recovered commit, all ten frames in order and no late completion |
+| Worker cannot dequeue before both READY slots fill | Keep the slot indices in FIFO order and reject the newest admission while full | `ring_full`. Hold the worker for 110 ticks. Require depth two, separate slots for frames 1 and 2 and one drop at tick 100 |
+| Worker owns one slot while the next frame waits | A 120 ms publication delay fills both slots without crossing the watchdog threshold | `overload`. Drop only frame 3 and count two late completions. Frame 1 completes at tick 120 |
+| Delayed acquisition hides a missed deadline | Carry the planned tick with each slot. Measure commit against both planned and actual ticks | `transfer_120`, `transfer_120_wrap`. Delay transfer 1 by 120 ms. Require two scheduled misses, one actual-release miss and two commits. Repeat with the FreeRTOS tick crossing zero during the delay |
+| A catch-up burst overflows both queues | Drop frame 3 while both acquisition slots are occupied. Update completion timing before checking UART capacity | `transfer_120_long`, `transfer_120_pressure`. In ten releases require nine commits, one drop, two scheduled misses and one actual-release miss. Require exactly 19 attempted events, of which one is lost with a normal logger and seven with a 250-tick hold |
+| Stalled worker returns a stale estimate after reset | At 150 ticks without progress, increment generation, invalidate tracks and cancel outstanding slots. Compare generation before committing the private update | `stall`, `warm_stall`. Trip once. Suppress the delayed result even after earlier track confirmation. Withhold tracks until two fresh completions |
+| Transfer remains in progress when cancellation occurs | The producer checks its generation after copying. Reuse waits for active owners to acknowledge cancellation | `transfer`. A 200 ms transfer produces one cancellation, one stale acknowledgement, one noncompletion and zero late commits |
+| Stalled logger could stop the signal path | The producer never waits for UART space. A full four-record FIFO discards the newest event and increments the loss count | `slow_logger`. Hold the logger for 250 ticks. Require ten timely completions, peak occupancy four, 12 events sent and eight lost |
+| UART is busy before an event starts | Bound the readiness loop to 8,192 register reads. Discard a whole record before writing any bytes | `uart_timeout`. Exhaust the first readiness check. Require one timeout, one lost event, 19 emitted events and ten timely completions |
+| Telemetry index rollover could overwrite unread data | Use unsigned producer minus consumer distance and a four-entry power-of-two ring | `counter_wrap`. Start both indices three positions before zero. All 20 events must arrive in order |
+| Long-run latency or stack pressure could exhaust the task budget | Collect stage maxima, 64-bit latency sums and task stack high-water marks, with overflow checking enabled | `nominal`, `quiet`. Each runs 10,000 releases from one bank. Require all commits within 50,000 µs of both release ticks, zero loss, at least 256 unused bytes per task and release image RAM below 72 KiB |
+
+In `transfer_120_long`, two READY events, one drop and two results arrive before the logger runs. The four-entry FIFO loses frame 2's result. The summary still counts its late commit. Holding the logger also loses both events for each of frames 4–6. A log with any other loss count fails the stress check. Timing counters exclude rejected, dropped and cancelled work. Add `noncompletions` to `scheduled_late` to count all releases without an on-time result.
+
+The worker checks each return value from the map, CFAR and tracker calls even with `RC_NO_ASSERT=1`. A failed stage stops the run with an error naming the stage and exit code 6 before the worker publishes a result. The capture lacks the terminal success marker. The standalone IRQ handoff and FFT initialization checks also run with assertions disabled.
+
+## Recovery boundaries
+
+Only a successful commit refreshes the watchdog while work remains. A fallback wake, a new release and a UART operation cannot postpone a trip. The supervisor can reclaim a queue containing only READY slots immediately. A slot still being filled or processed remains reserved until its owner stops writing. The tracker is reset under the same lock as generation changes. A returning worker discards its private candidate if the generation changed.
+
+Background-estimator history resets once all cancelled owners have stopped writing. In `warm_stall`, the cancelled fourth frame contains only low-level noise. Retaining its low power estimate would mark the ordinary inputs after restart as degraded. The test requires both fresh completions to clear that flag.
+
+Three conditions need a different response on a physical board.
+
+- **A stopped CPU or permanently blocked owner.** This supervisor requires a running scheduler. A permanent freeze can prevent acknowledgement and reuse. The host timeout fails the run. A board port would need an independent watchdog, peripheral reset and a defined restart sequence.
+- **Permanent UART failure.** A bounded readiness check can lose a whole event. If transmission fails mid-record or during the summary, firmware terminates without a complete success marker. The host must reject that capture. The timeout injection exercises the preflight path only.
+- **Real acquisition and timing.** The transfer is a CPU copy with a checksum, and IRQ0 is software-triggered. The logged intervals exclude physical ADC timing, DMA coherency and contention on a board. Stack high-water marks cover only exercised task paths. They do not measure the separate main and exception stack.

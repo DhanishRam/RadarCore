@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "c_mps": 299792458,
+  "carrier_hz": 24000000000,
+  "bandwidth_hz": 150000000,
+  "sweep_us": 128,
+  "sample_rate_hz": 1000000,
+  "samples_per_chirp": 128,
+  "chirp_interval_us": 200,
+  "chirps_per_frame": 32,
+  "frame_interval_us": 50000,
+  "range_bins": 64,
+  "doppler_bins": 32,
+  "window": "periodic-hann",
+  "format": "Q15 signed little-endian IQ interleaved",
+  "positive_velocity": "receding"
+}

@@ -1,0 +1,10 @@
+build/
+dist/
+evidence/
+.deps/
+.venv/
+.superpowers/
+__pycache__/
+.DS_Store
+*.pyc
+releases/

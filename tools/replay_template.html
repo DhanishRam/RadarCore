@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>RadarCore • Recorded replay</title>
+<style>
+:root {
+  color-scheme: dark;
+  --base:#0b1626; --panel:#101f33; --well:#081222; --edge:#30475e;
+  --ink:#eff6ff; --muted:#a5bad2; --mint:#72ffdc; --gold:#ffaf45; --coral:#ff9986;
+  font: 15px/1.46 "Avenir Next","Segoe UI",Helvetica,Arial,sans-serif;
+  color:var(--ink); background:var(--base); font-variant-numeric:tabular-nums;
+}
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0 }
+main { margin:auto; max-width:1510px; padding:0 clamp(14px,3vw,54px) 26px }
+h1,h2,h3,p,pre { margin:0 }
+h1 { font-size:29px; letter-spacing:-1px; line-height:1 }
+h2 { font-size:20px; line-height:1.3; font-weight:600; letter-spacing:-.35px }
+h3 { font-size:16px; font-weight:600 }
+button,select,input { font:inherit; cursor:pointer; color:inherit; accent-color:var(--mint); min-height:38px }
+button,select { background:transparent; border:1px solid var(--edge); border-radius:6px; padding:6px 14px; font-size:14px; font-weight:500 }
+button:hover,select:hover { background:#203552; border-color:var(--muted) }
+button:disabled { cursor:default; opacity:.45; background:none }
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,svg[tabindex]:focus-visible {
+  outline:3px solid var(--gold); outline-offset:3px
+}
+small,.sub { font-size:14px; color:var(--muted) }
+.row,.brand,.run { display:flex; align-items:center; gap:14px }
+.row { flex-wrap:wrap }
+.spread { justify-content:space-between }
+header { border-bottom:1px solid var(--edge); padding:15px 0 }
+.brand svg { color:var(--mint) }
+.brand small { border-left:1px solid var(--edge); padding-left:16px }
+.run { gap:10px; font-size:14px }
+.run::before { content:""; display:block; width:8px; height:8px; border:2px solid var(--mint); border-radius:50% }
+nav { padding:12px 0 }
+nav .row,.toggles { gap:6px }
+nav button { border-color:transparent; color:var(--muted) }
+nav button[aria-pressed="true"] { border-color:#42726e; color:var(--mint); background:#143436 }
+nav .fault[aria-pressed="true"] { color:var(--gold); background:#372a1c; border-color:#75532e }
+#reset { border-color:var(--edge) }
+#scene,#fault { display:grid; grid-template-columns:minmax(0,1.88fr) minmax(355px,1fr); gap:clamp(15px,2.1vw,36px) }
+.scope { min-width:0 }
+.title { margin:4px 0 8px; gap:8px }
+.toggles button { font-size:14px; min-height:32px; padding:3px 9px }
+.toggles button[aria-pressed="false"] { text-decoration:line-through; opacity:.65 }
+.toggles span { font:bold 16px/1 Menlo,monospace }
+#showPeaks span { color:var(--gold) }
+#showTracks span,.mint { color:var(--mint) }
+.coral { color:var(--coral) }
+.gold { color:var(--gold) }
+.no-truth .truth,.no-peaks .peaks,.no-tracks .tracks { display:none }
+.graph { display:block; width:100%; overflow:visible; cursor:crosshair; touch-action:pan-y }
+#spectrum { margin:0 }
+.scale { margin:4px 1% 0 7.8%; font-size:13px; color:var(--muted); gap:8px }
+.ramp { height:9px; flex:1; min-width:68px; background:linear-gradient(to right,@@SCALE@@) }
+#probe { min-height:1.5em; margin:9px 0 0 7.8%; font-size:14px; color:var(--muted) }
+.side { border-left:1px solid var(--edge); padding-left:clamp(14px,2vw,32px); min-width:0 }
+.side h2 { margin:8px 0 6px }
+#history { max-height:262px }
+table { border-collapse:collapse; width:100%; margin:14px 0 4px; text-align:right; font-size:17px }
+th { font-size:13px; font-weight:500; color:var(--muted); vertical-align:bottom }
+td,th { padding:6px 0; border-bottom:1px solid var(--edge) }
+td:first-child,th:first-child { text-align:left }
+td:first-child { font-weight:600; color:var(--mint) }
+td small { display:block; font-size:13px; font-weight:400 }
+#empty { margin:18px 0; color:var(--muted) }
+#matching { margin:10px 0; font-size:13px }
+#controls { padding:12px 14px; margin:12px 0; background:var(--panel); border:1px solid var(--edge); border-radius:9px; gap:12px }
+#play { width:88px; background:var(--mint); color:#082532; font-weight:700; border:0 }
+#previous,#next { padding:3px 13px; font-size:20px; line-height:1 }
+#scrub { min-width:140px; flex:1; margin:0 7px }
+#time { font-size:15px; min-width:164px; text-align:center }
+#pace { background:var(--base) }
+details { padding:14px 0; border-bottom:1px solid var(--edge) }
+summary { cursor:pointer; font-size:16px; font-weight:600 }
+summary:hover { color:var(--mint) }
+summary small { font-weight:400; margin-left:9px }
+pre { font:14px/1.62 Menlo,Consolas,monospace; color:#c6deff; background:var(--well); border-left:3px solid #466b9b;
+      margin-top:12px; padding:13px 16px; white-space:pre-wrap; overflow-wrap:anywhere; max-height:200px; overflow:auto }
+footer { padding-top:18px; display:grid; grid-template-columns:1fr 1fr; gap:25px; font-size:13px; color:var(--muted) }
+footer strong { color:var(--ink); font-weight:600 }
+#fault { grid-template-columns:minmax(280px,1fr) minmax(0,1.8fr) }
+#fault h2 { margin:9px 0 14px }
+#events { max-height:421px; overflow:auto; padding:4px }
+#events button { font-size:15px; position:relative; width:100%; display:grid; grid-template-columns:85px 1fr;
+                 text-align:left; gap:30px; align-items:center; padding:10px 0 10px 4px; border:1px solid transparent }
+#events button span:first-child { text-align:right; color:var(--muted) }
+#events button::before { content:""; position:absolute; left:103px; top:0; bottom:0; width:1px; background:var(--edge) }
+#events button::after { content:""; position:absolute; left:99px; top:calc(50% - 4px); border:1px solid var(--muted);
+                        background:var(--base); width:7px; height:7px; border-radius:50% }
+#events button[aria-pressed=true] { background:#372a1c; border-color:#75532e; color:var(--gold) }
+#events button[aria-pressed=true]::after { background:var(--gold); border-color:var(--gold) }
+#incident { font-size:clamp(25px,3.5vw,45px); line-height:1.2; margin:20px 0 8px; color:var(--gold) }
+#stamp { font-size:21px; font-weight:500 }
+#explain { max-width:60ch; color:var(--muted); margin:22px 0 26px; font-size:16px }
+#eventRaw { border-color:var(--gold) }
+.totals { display:flex; gap:clamp(8px,3vw,44px); margin:7px 0 20px; padding:12px 0;
+          border-block:1px solid var(--edge); flex-wrap:wrap }
+.totals dt { color:var(--muted); font-size:14px }
+.totals dd { margin:0; font-size:21px; font-weight:600 }
+#peakData table { font-size:15px; max-width:680px }
+#peakData th:first-child,#peakData td:first-child { padding-right:18px }
+.pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(14px,3vw,42px) }
+.pair article { min-width:0 }
+.paneTitle { padding:10px 0 2px; gap:6px 14px; border-top:1px solid var(--edge) }
+.paneTitle h3 { font-size:20px; letter-spacing:-.35px; margin-right:auto }
+.paneTitle strong { font-size:16px; font-weight:600 }
+.paneTitle span { font-size:14px; color:var(--muted) }
+.paneTitle .coral { color:var(--coral) }
+.telemetry { font-size:14px; padding:7px 2% 4px 7.8%; color:var(--muted); gap:4px }
+.telemetry strong { color:var(--ink); font-weight:500 }
+#condition { font-weight:600 }
+#sharedScale { margin:10px 1% 0 3.8%; gap:6px 12px }
+#sharedScale .ramp { max-width:174px }
+#compareProbe { margin-left:auto; min-height:1.5em }
+#strip { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:16px; align-items:center;
+         margin-top:12px; padding:8px 14px; border-block:1px solid var(--edge); font-size:13px }
+#strip svg { display:block; width:100%; height:46px; cursor:crosshair }
+#strip span { display:flex; gap:10px; justify-content:space-between; line-height:23px; color:var(--muted) }
+#strip strong { color:var(--ink); font-weight:600 }
+#highlight { font-size:13px; min-height:34px; padding:5px 10px }
+.audit { display:grid; grid-template-columns:1.2fr minmax(340px,1fr); gap:clamp(20px,5vw,76px);
+         align-items:start; padding:12px 0 16px; border-bottom:1px solid var(--edge) }
+.audit p { margin:8px 0 0; font-size:14px; color:var(--muted); max-width:72ch }
+.audit strong { font-weight:600; color:var(--ink) }
+.audit table { margin:0; font-size:15px }
+.audit td:first-child { font-size:14px; color:var(--muted); font-weight:500 }
+.audit th:not(:first-child) { color:var(--ink) }
+.audit tr:last-child td { border-bottom:none }
+#pairRecords h3 { margin-top:12px }
+#pairRecords pre { margin-top:6px; font-size:13px }
+#digest { font:13px/1.5 Menlo,Consolas,monospace; overflow-wrap:anywhere; color:var(--ink) }
+@media(max-width:980px) {
+  .paneTitle h3 { width:100% }
+  .telemetry { font-size:13px; padding-left:0 }
+  #sharedScale { margin-left:0 }
+  #compareProbe { width:100% }
+  #scene { grid-template-columns:1fr }
+  #scene .side { border:0; padding:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(305px,1fr); gap:22px }
+  #history { max-height:none }
+  #fault { grid-template-columns:minmax(220px,1fr) minmax(0,1.45fr) }
+  #events button { font-size:14px }
+}
+@media(max-width:725px) {
+  .pair,.audit { grid-template-columns:1fr; gap:14px }
+  .paneTitle { padding-top:7px }
+  .paneTitle h3 { width:auto; font-size:17px }
+  .paneTitle span,.paneTitle strong { font-size:13px }
+  .telemetry { padding-top:2px }
+  #strip { grid-template-columns:auto minmax(0,1fr); padding:6px 0; gap:8px }
+  #highlight { grid-column:1 / -1 }
+  #sharedScale { margin:8px 0 0; gap:6px }
+  #sharedScale .ramp { min-width:32px }
+  #pairRecords pre { font-size:12px }
+  .audit td,.audit th { padding-right:4px; font-size:13px }
+  .brand small { display:none }
+  header { gap:10px; padding:16px 0 }
+  .run { font-size:13px; gap:6px }
+  .run small { display:none }
+  .brand { gap:9px }
+  h1 { font-size:23px }
+  nav { gap:6px; padding:12px 0 }
+  nav button { padding:6px 10px }
+  #scene .side,#fault,footer { grid-template-columns:1fr; gap:12px }
+  #fault .side { padding:0; border:0; grid-row:1 }
+  #events { max-height:245px }
+  #probe,.scale { font-size:12px; margin-left:0 }
+  #controls { padding:10px; gap:7px }
+  #time { font-size:14px; min-width:135px; flex:1 }
+  #scrub { order:2; flex:1 1 60% }
+  #play { width:69px }
+  #previous,#next { padding:3px 10px }
+  #pace { order:3; padding:6px }
+  #history { max-height:240px }
+  #incident { margin-top:8px }
+  #explain { margin:8px 0 14px }
+  .title { gap:4px }
+  .toggles { margin:5px 0 }
+  .toggles button { padding:5px 10px }
+  #spectrum { margin-top:10px }
+  small,.sub { font-size:13px }
+  pre { font-size:12px }
+}
+</style>
+</head>
+<body>
+<main>
+<header class="row spread">
+  <div class="brand">
+    <svg width="39" height="34" viewBox="0 0 39 34" aria-hidden="true">
+      <path d="M2 30L13 5v25L24 5v25L35 5" stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round"/>
+    </svg>
+    <h1>RadarCore</h1><small>FMCW radar on Cortex-M4</small>
+  </div>
+  <div class="run">QEMU recording <small>Offline · Synthetic I/Q · Virtual time</small></div>
+</header>
+<noscript>Enable JavaScript to replay the recorded data in this file.</noscript>
+<nav class="row spread" aria-label="Recorded runs">
+  <div class="row">
+    <button id="compare" aria-pressed="false" hidden>Interference A/B</button>
+    <button id="nominal" aria-pressed="true">Two targets</button>
+    <button class="fault" id="truncated" aria-pressed="false">Truncated input</button>
+    <button class="fault" id="overload" aria-pressed="false">Overload</button>
+    <button class="fault" id="stall" aria-pressed="false">Stalled worker</button>
+  </div>
+  <button id="reset">↺ Reset</button>
+</nav>
+<div class="title row spread" id="mapTools">
+    <div class="row">
+      <h2>Range–Doppler power</h2>
+      <span id="condition"></span>
+    </div>
+    <div class="row toggles" aria-label="Visible layers">
+      <button id="showTruth" aria-pressed="true"><span>◇</span> Truth</button>
+      <button id="showPeaks" aria-pressed="true"><span>●</span> Peaks</button>
+      <button id="showTracks" aria-pressed="true"><span>[ ]</span> Tracks</button>
+      <small id="falseLegend" class="coral">[ ] False track</small>
+    </div>
+</div>
+<section id="comparison" aria-label="Two firmware modes processing the same synthetic input" hidden>
+  <div class="pair">
+    <article>
+      <div class="row paneTitle">
+        <h3>Baseline</h3><span id="beforeHit"></span><strong id="beforeFalse"></strong>
+      </div>
+      <svg class="graph" id="beforeMap" role="img" aria-labelledby="beforeTitle" viewBox="0 0 850 454" tabindex="0">
+        <title id="beforeTitle">Baseline range–Doppler map</title>
+        <g id="beforeHeat"></g>
+        @@COMPACT_AXES@@
+        <g id="beforeMarkers"></g>
+        <rect id="beforeCell" width="12" height="12" stroke="white" stroke-width="2" fill="none" visibility="hidden"/>
+      </svg>
+      <div class="row spread telemetry"><span id="beforeMode"></span><strong id="beforeDelay"></strong></div>
+    </article>
+    <article>
+      <div class="row paneTitle">
+        <h3>Mitigation</h3><span id="afterHit"></span><strong id="afterFalse"></strong>
+      </div>
+      <svg class="graph" id="afterMap" role="img" aria-labelledby="afterTitle" viewBox="0 0 850 454" tabindex="0">
+        <title id="afterTitle">Mitigated range–Doppler map</title>
+        <g id="afterHeat"></g>
+        @@COMPACT_AXES@@
+        <g id="afterMarkers"></g>
+        <rect id="afterCell" width="12" height="12" stroke="white" stroke-width="2" fill="none" visibility="hidden"/>
+      </svg>
+      <div class="row spread telemetry"><span id="afterMode"></span><strong id="afterDelay"></strong></div>
+    </article>
+  </div>
+  <div class="row scale" id="sharedScale">
+    ≤ −60 <span class="ramp"></span> 0 dB across both runs
+    <span id="compareProbe"></span>
+  </div>
+  <div id="strip">
+    <div>
+      <span>Baseline false reports <strong id="beforeTotal"></strong></span>
+      <span>Mitigation false reports <strong id="afterTotal"></strong></span>
+    </div>
+    <svg id="falseHistory" viewBox="0 0 800 46" preserveAspectRatio="none" role="img"
+         aria-label="False track count by frame. Click to seek or use the slider below.">
+      <g id="falseBars"></g>
+      <rect id="pairCursor" y="1" width="19" height="44" fill="#ffffff" fill-opacity=".1" stroke="white" stroke-width="1.5"/>
+    </svg>
+    <button id="highlight">Most false tracks</button>
+  </div>
+</section>
+<section id="scene" aria-label="Two-target recording">
+  <div class="scope">
+    <svg class="graph" id="spectrum" role="img" aria-labelledby="mapTitle" viewBox="0 0 850 454" tabindex="0">
+      <title id="mapTitle">Range–Doppler map. Use arrow keys to inspect cells.</title>
+      <g id="heat"></g>
+      @@AXES@@
+      <g id="markers"></g>
+      <rect id="cell" width="12" height="12" stroke="white" stroke-width="1.5" fill="none" visibility="hidden"/>
+    </svg>
+    <div class="row scale">≤ −60 <span class="ramp"></span> 0 dB relative to scene maximum</div>
+    <p id="probe">Point at a cell or focus the map and use the arrow keys to inspect power.</p>
+  </div>
+  <div class="side">
+    <div>
+      <h2>Range history (m)</h2>
+      <svg class="graph" id="history" viewBox="0 0 454 242" role="img" aria-label="Range versus time for this full recording. Dashed lines show truth. Click to seek.">
+        @@TRAJECTORY@@
+        <g id="cursor"></g>
+      </svg>
+    </div>
+    <div>
+      <div class="row spread"><h2>Confirmed tracks</h2><small id="count"></small></div>
+      <table aria-label="Track estimates and errors against truth">
+        <thead><tr><th>Track</th><th>Range (m)</th><th>Velocity (m/s)</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p id="empty" hidden>No confirmed tracks in this frame.</p>
+      <p class="sub" id="matching">Δ is the estimate minus truth, matched one-to-one within one bin on each axis.</p>
+    </div>
+  </div>
+</section>
+<section id="fault" aria-label="Recorded fault timeline" hidden>
+  <div><h2>Event timeline</h2><div id="events"></div></div>
+  <div class="side">
+    <small id="trial"></small>
+    <h2 id="incident"></h2><p id="stamp"></p>
+    <p id="explain"></p>
+    <h3 id="tally">Events through this selection</h3>
+    <dl class="totals">
+      <div><dt>Rejected</dt><dd id="rejected"></dd></div>
+      <div><dt>Dropped</dt><dd id="dropped"></dd></div>
+      <div><dt>Cancelled</dt><dd id="cancelled"></dd></div>
+      <div><dt>Watchdog</dt><dd id="watchdog"></dd></div>
+    </dl>
+    <h3>Raw UART record</h3><pre id="eventRaw" tabindex="0"></pre>
+  </div>
+</section>
+<section id="controls" class="row" aria-label="Playback">
+  <button id="play">Play</button>
+  <button id="previous" aria-label="Previous frame or event">‹</button>
+  <button id="next" aria-label="Next frame or event">›</button>
+  <span id="time"></span>
+  <input id="scrub" type="range" min="0" max="39" step="1" aria-label="Recorded frame or event">
+  <select id="pace" aria-label="Scene playback speed">
+    <option value=".1">0.1×</option><option value=".25" selected>0.25×</option><option value=".5">0.5×</option><option value="1">1×</option>
+  </select>
+</section>
+<section id="pairRecords" aria-label="Paired recording results" hidden>
+  <div class="audit">
+    <div>
+      <h2>Same I/Q input, two firmware modes</h2>
+      <p id="description"></p>
+      <p>One target per frame. A peak within one bin of truth on both axes counts as a detection.
+      A confirmed track may coast without a peak. Each unmatched track counts once per frame.</p>
+      <p><strong id="memory"></strong> <span id="memoryChange"></span></p>
+      <p>Diagnostic latency uses QEMU virtual time. It does not measure device timing.</p>
+    </div>
+    <table aria-label="Results for the full recording">
+      <thead><tr><th>All 40 frames</th><th>Baseline</th><th>Mitigation</th></tr></thead>
+      <tbody id="totals"></tbody>
+    </table>
+  </div>
+  <details open>
+    <summary>Raw UART records <small id="pairLabel"></small></summary>
+    <div class="pair">
+      <div><h3>Baseline</h3><pre id="beforeRaw" tabindex="0"></pre></div>
+      <div><h3>Mitigation</h3><pre id="afterRaw" tabindex="0"></pre></div>
+    </div>
+    <p class="sub">Matching input SHA-256 for this frame<br><code id="digest"></code></p>
+  </details>
+</section>
+<div id="records">
+  <details open><summary>Raw UART record <small id="recordLabel"></small></summary><pre id="raw" tabindex="0"></pre></details>
+  <details id="peakData"><summary>Truth and peak coordinates <small id="peakCount"></small></summary>
+    <table aria-label="Reference and measured coordinates">
+      <thead><tr><th>Source</th><th>Range (m)</th><th>Velocity (m/s)</th></tr></thead>
+      <tbody id="points"></tbody>
+    </table>
+  </details>
+</div>
+<footer>
+  <p><strong>Reading the map</strong><br>Negative radial velocity means approaching. The horizontal zero line marks stationary objects. <span id="resolution"></span></p>
+  <p><strong>Recorded offline</strong><br>Synthetic I/Q samples processed by FreeRTOS firmware in QEMU. Faults use separate runs and virtual timestamps. No live connection or hardware timing measurement.</p>
+</footer>
+</main>
+<script id="recording" type="application/json">@@RECORDING@@</script>
+<script id="plots" type="application/json">@@PLOTS@@</script>
+<script id="comparisonPlots" type="application/json">@@COMPARISON_PLOTS@@</script>
+<script id="player">
+'use strict';
+function createPlayer(data) {
+  const highlights = {truncated:/reject/i, overload:/drop/i, stall:/watchdog/i};
+  const home = data.comparison ? 'comparison' : 'scene';
+  const falseReports = data.comparison?.before.map(f => f.false_tracks) ?? [0];
+  const highlight = falseReports.indexOf(Math.max(...falseReports));
+  const positions = {scene:0, comparison:highlight};
+  return {
+    mode:home, index:highlight, playing:false, speed:0.25, highlight,
+    get fault() { return Object.hasOwn(highlights, this.mode); },
+    get list() {
+      if (this.fault) return data.faults[this.mode];
+      return this.mode === 'comparison' ? data.comparison.before : data.frames;
+    },
+    get current() { return this.list[this.index]; },
+    get pair() { return {before:this.current, after:data.comparison.after[this.index]}; },
+    get last() { return this.list.length-1; },
+    get counts() {
+      const observed = {rejected:0, dropped:0, watchdog:0};
+      for (const record of this.list.slice(0, this.index+1)) {
+        const kind = record.event?.toLowerCase().split(' ')[0];
+        if (Object.hasOwn(observed,kind)) observed[kind]++;
+      }
+      const {rejected, dropped, cancelled, watchdogs} = this.current;
+      return {rejected:rejected ?? observed.rejected, dropped:dropped ?? observed.dropped,
+              watchdog:watchdogs ?? observed.watchdog, cancelled:cancelled ?? null};
+    },
+    eventName(event) {
+      if (event.event === 'Completed' && 'valid' in event)
+        return event.event + (event.valid ? ' · valid' : ' · held');
+      return event.event;
+    },
+    get delay() {
+      if (this.fault) return 1000;
+      return this.index < this.last ? (this.list[this.index+1].ms-this.current.ms)/this.speed : 0;
+    },
+    seek(index) {
+      this.playing = false;
+      this.index = Math.min(this.last,Math.max(0,index));
+    },
+    select(mode) {
+      if (!this.fault) positions[this.mode] = this.index;
+      this.mode = mode;
+      this.seek(this.fault ? this.list.findIndex(e => highlights[mode].test(e.event)) : positions[mode]);
+    },
+    reset() {
+      positions.scene = positions.comparison = 0;
+      this.mode = home;
+      this.seek(0);
+      this.speed = .25;
+    },
+    play() { if (this.index === this.last) this.seek(0); this.playing = this.last > 0; },
+    next() {
+      this.index = Math.min(this.last,this.index+1);
+      if (this.index === this.last) this.playing = false;
+    }
+  };
+}
+</script>
+<script id="view">
+'use strict';
+const byId = id => document.getElementById(id);
+const data = JSON.parse(byId('recording').textContent);
+const plots = JSON.parse(byId('plots').textContent);
+const compared = JSON.parse(byId('comparisonPlots').textContent);
+const player = createPlayer(data);
+const descriptions = {
+  truncated:'Check that a short input is rejected before signal processing. Inspect the event list for the next valid result.',
+  overload:'The first worker holds its slot for 120 ms. With both slots occupied, the newest arrival must be dropped.',
+  stall:'The worker blocks for 200 ms. Follow generation invalidation, stale-result suppression and fresh completions in the event list.'
+};
+const trials = {scene:'nominal',truncated:'truncated',overload:'overload',stall:'stall'};
+if (data.comparison) trials.comparison = 'compare';
+const layers = {showTruth:'truth',showPeaks:'peaks',showTracks:'tracks'};
+const peakPower = Math.max(...data.frames.map(frame => Math.max(...frame.power.flat())));
+const signed = (n,digits=2) => (Math.abs(n)<0.5/10**digits ? 0 : n).toFixed(digits).replace('-', '−');
+const delta = n => 'Δ ' + (n>=0.005 ? '+' : '') + signed(n);
+const show = (id,text) => { byId(id).textContent = text; };
+const pressed = (element,value) => element.setAttribute('aria-pressed', String(value));
+const sides = ['before','after'];
+const milliseconds = us => signed(us/1000,3)+' ms';
+let timer, probe;
+function trackRows(frame,plot) {
+  const rows = byId('rows');
+  rows.replaceChildren();
+  byId('empty').hidden = frame.tracks.length > 0;
+  show('count',frame.peaks.length + (frame.peaks.length===1 ? ' peak' : ' peaks'));
+  frame.tracks.forEach((track,i) => {
+    const row = rows.insertRow();
+    const truth = frame.truth[plot.matches[i]];
+    const cells = [
+      ['T' + track.id,track.miss ? 'Coast ' + track.miss : 'Updated'],
+      [signed(track.r),truth ? delta(track.r-truth[0]) : 'Unmatched'],
+      [signed(track.v),truth ? delta(track.v-truth[1]) : 'Unmatched']
+    ];
+    cells.forEach(([value,note]) => {
+      const col = row.insertCell(), detail = document.createElement('small');
+      col.textContent = value;
+      detail.textContent = note;
+      col.append(detail);
+    });
+  });
+  const points = byId('points');
+  points.replaceChildren();
+  for (const [key,name] of [['truth','Truth'],['peaks','Peak']]) {
+    frame[key].forEach(([r,v],i) => {
+      const row = points.insertRow();
+      [name+' '+(i+1),signed(r,3),signed(v,3)].forEach(text => { row.insertCell().textContent = text; });
+    });
+  }
+  show('peakCount',frame.truth.length+' references, '+frame.peaks.length+' peaks');
+}
+function drawProbe() {
+  const paired = player.mode === 'comparison';
+  const id = paired ? 'compareProbe' : 'probe';
+  for (const cell of (paired ? ['beforeCell','afterCell'] : ['cell']).map(byId)) {
+    cell.setAttribute('visibility',probe ? 'visible' : 'hidden');
+    if (probe) {
+      cell.setAttribute('x',66+12*probe[0]);
+      cell.setAttribute('y',14+12*(31-probe[1]));
+    }
+  }
+  if (!probe) {
+    show(id,paired ? 'Point at either map or use the arrow keys to compare a cell.' :
+                     'Point at a cell or focus the map and use the arrow keys to inspect power.');
+    return;
+  }
+  const [i,j] = probe;
+  const db = (p,peak) => p ? signed(10*Math.log10(p/peak),1)+' dB' : '−∞ dB';
+  const power = player.current.power[i][j];
+  const values = paired ? 'Baseline '+db(power,compared.peak)+'  ·  Mitigation '+
+                           db(player.pair.after.power[i][j],compared.peak) :
+                          'Power '+power+'  ·  '+db(power,peakPower);
+  show(id,signed(i*data.dr)+' m  ·  '+signed((j-16)*data.dv)+' m/s  ·  '+values);
+}
+function drawScene() {
+  const frame = player.current, plot = plots[player.index];
+  // Only numeric geometry produced by the recorder is inserted as SVG.
+  byId('heat').innerHTML = plot.map;
+  byId('markers').innerHTML = plot.markers;
+  const start = data.frames[0].ms;
+  const x = 38 + (frame.ms-start)/(data.frames.at(-1).ms-start)*392;
+  byId('cursor').innerHTML = '<path d="M'+x+' 7v172" stroke="#a5bad2" stroke-dasharray="3 4"/>' +
+    frame.tracks.map(t => '<circle class="tracks" cx="'+x+'" cy="'+(210-t.r*5)+'" r="5.5" fill="#72ffdc" stroke="#102544"/>').join('');
+  trackRows(frame,plot);
+  drawProbe();
+  show('recordLabel','Frame ID '+frame.id+' · '+frame.ms+' ms');
+  show('raw',frame.raw);
+  show('mapTitle','Frame '+frame.id+', '+frame.peaks.length+' peaks, '+frame.tracks.length+' tracks. Use arrow keys to inspect cells.');
+}
+function prepareComparison() {
+  const {description,ram,baseline_ram} = data.comparison;
+  const count = data.comparison.before.length;
+  const bytes = n => n.toLocaleString('en-US')+' B';
+  byId('compare').hidden = false;
+  show('description',description);
+  show('memory','Both modes use '+bytes(ram)+' of static RAM.');
+  show('memoryChange','The v1 build used '+bytes(baseline_ram)+'.');
+  for (const [name,value] of [
+    ['False track reports',t => t.false_tracks],
+    ['Target detections',t => t.detected+' / '+count+' ('+(100*t.detected/count)+'%)'],
+    ['Frames with target track',t => t.tracked+' / '+count],
+    ['Max virtual latency',t => milliseconds(t.max_us)]
+  ]) {
+    const row = byId('totals').insertRow();
+    row.insertCell().textContent = name;
+    for (const key of sides) row.insertCell().textContent = value(compared.totals[key]);
+  }
+  // Two aligned rows of bars, one per frame. Four confirmed tracks fill a row.
+  const bars = [];
+  for (const [row,key] of sides.entries()) {
+    show(key+'Total',compared.totals[key].false_tracks);
+    data.comparison[key].forEach((frame,i) => {
+      const x = 20*i+2, y = 23*row+3;
+      bars.push('<rect x="'+x+'" y="'+y+'" width="16" height="17" fill="#233951"/>');
+      if (frame.false_tracks) {
+        const h = 4*frame.false_tracks;
+        bars.push('<rect x="'+x+'" y="'+(y+17-h)+'" width="16" height="'+h+'" fill="#ff9986"/>');
+      }
+    });
+  }
+  byId('falseBars').innerHTML = bars.join('');
+}
+function drawComparison() {
+  const pair = player.pair;
+  const frame = pair.before;
+  const phase = frame.interference ? 'Interference on' : 'Interference off';
+  show('condition','interference' in frame ? 'Identical I/Q · '+phase : 'Identical I/Q');
+  byId('condition').className = frame.interference ? 'gold' : 'mint';
+  for (const key of sides) {
+    const point = pair[key], chart = compared[key][player.index];
+    const hit = chart.detected ? 'Target detected' : 'Target missed';
+    const count = point.false_tracks;
+    const text = count+(count===1 ? ' false track' : ' false tracks');
+    byId(key+'Heat').innerHTML = chart.map;
+    byId(key+'Markers').innerHTML = chart.markers;
+    show(key+'Hit',hit);
+    byId(key+'Hit').className = chart.detected ? '' : 'coral';
+    show(key+'False',text);
+    byId(key+'False').className = count ? 'coral' : 'mint';
+    const mode = point.os ? 'OS-CFAR' : 'CA-CFAR';
+    show(key+'Mode',mode+' · '+point.mitigated+' samples treated');
+    show(key+'Delay',milliseconds(point.latency_us)+' virtual');
+    show(key+'Raw',point.raw);
+    show(key+'Title',(key==='before'?'Baseline':'Mitigation')+', '+hit+', '+text+'. Use arrow keys to compare cells.');
+  }
+  byId('pairCursor').setAttribute('x',player.index*20+0.5);
+  show('pairLabel','Frame ID '+frame.id+' · '+frame.ms+' ms');
+  show('digest',frame.digest);
+  drawProbe();
+}
+function populateEvents() {
+  if (!player.fault) return;
+  const holder = byId('events');
+  holder.replaceChildren();
+  player.list.forEach((event,i) => {
+    const button = document.createElement('button');
+    for (const text of [event.ms+' ms',player.eventName(event)]) {
+      const part = document.createElement('span');
+      part.textContent = text;
+      button.append(part);
+    }
+    button.onclick = () => seek(i);
+    holder.append(button);
+  });
+}
+function drawFault() {
+  const event = player.current;
+  show('trial',byId(player.mode).textContent+' · Separate recording · Playback advances one event per second');
+  show('incident',player.eventName(event));
+  show('stamp',event.ms+' ms'+('gen' in event ? ' · Generation '+event.gen : ''));
+  show('tally','cancelled' in event ? 'Firmware counters' : 'Events through this selection');
+  show('explain',descriptions[player.mode]);
+  show('eventRaw',event.raw);
+  for (const [name,total] of Object.entries(player.counts)) show(name,total ?? "—");
+  const holder = byId('events');
+  [...holder.children].forEach((button,i) => pressed(button,i===player.index));
+  const current = holder.children[player.index];
+  const bounds = holder.getBoundingClientRect(), selected = current.getBoundingClientRect();
+  if (selected.top<bounds.top || selected.bottom>bounds.bottom)
+    holder.scrollTop += selected.top-bounds.top-holder.clientHeight/2;
+}
+function render() {
+  clearTimeout(timer);
+  const scene = player.mode === 'scene', paired = player.mode === 'comparison';
+  byId('scene').hidden = byId('records').hidden = !scene;
+  byId('comparison').hidden = byId('pairRecords').hidden = !paired;
+  byId('condition').hidden = byId('falseLegend').hidden = !paired;
+  byId('mapTools').hidden = player.fault;
+  byId('fault').hidden = !player.fault;
+  for (const [key,id] of Object.entries(trials)) pressed(byId(id),key===player.mode);
+  if (scene) drawScene(); else if (paired) drawComparison(); else drawFault();
+  const time = (player.fault?'Event ':'Frame ')+(player.index+1)+' / '+player.list.length+' · '+player.current.ms+' ms';
+  show('time',time);
+  show('play',player.playing?'Pause':player.index===player.last?'Replay':'Play');
+  byId('previous').disabled = player.index===0;
+  byId('next').disabled = player.index===player.last;
+  byId('pace').hidden = player.fault;
+  byId('pace').value = String(player.speed).replace(/^0\./,'.');
+  byId('scrub').max = player.last;
+  byId('scrub').value = player.index;
+  byId('scrub').setAttribute('aria-valuetext',time);
+  if (player.playing) timer = setTimeout(() => { player.next(); render(); }, player.delay);
+}
+function seek(index) { player.seek(index); render(); }
+function toggle(id,enabled) {
+  document.body.classList.toggle('no-'+layers[id],!enabled);
+  pressed(byId(id),enabled);
+}
+for (const [key,id] of Object.entries(trials)) {
+  byId(id).onclick = () => { probe = null; player.select(key); populateEvents(); render(); };
+}
+for (const id of Object.keys(layers)) {
+  byId(id).onclick = () => toggle(id,byId(id).getAttribute('aria-pressed')!=='true');
+}
+byId('reset').onclick = () => {
+  player.reset();
+  probe = null;
+  Object.keys(layers).forEach(id => toggle(id,true));
+  render();
+};
+byId('scrub').oninput = e => seek(Number(e.target.value));
+byId('previous').onclick = () => seek(player.index-1);
+byId('next').onclick = () => seek(player.index+1);
+byId('pace').onchange = e => { player.speed = Number(e.target.value); render(); };
+byId('play').onclick = () => {
+  if (player.playing) player.playing = false; else player.play();
+  render();
+};
+function localPoint(e) {
+  return new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.getScreenCTM().inverse());
+}
+byId('history').onclick = e => seek(Math.round((localPoint(e).x-38)/392*player.last));
+byId('falseHistory').onclick = e => seek(Math.floor(localPoint(e).x/20));
+byId('highlight').onclick = () => seek(player.highlight);
+for (const map of ['spectrum','beforeMap','afterMap'].map(byId)) {
+  map.onpointermove = map.onclick = e => {
+    const {x,y} = localPoint(e);
+    probe = x>=66 && x<834 && y>=14 && y<398 ? [Math.floor((x-66)/12),31-Math.floor((y-14)/12)] : null;
+    drawProbe();
+  };
+  map.onpointerleave = map.onblur = () => { probe = null; drawProbe(); };
+  map.onkeydown = e => {
+    const step = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,-1],ArrowUp:[0,1]}[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const [x,y] = probe || [12,16];
+    probe = [Math.min(63,Math.max(0,x+step[0])),Math.min(31,Math.max(0,y+step[1]))];
+    drawProbe();
+  };
+}
+show('resolution','Bin spacing is '+signed(data.dr,3)+' m and '+signed(data.dv,3)+' m/s.');
+if (data.comparison) prepareComparison();
+render();
+</script>
+</body>
+</html>

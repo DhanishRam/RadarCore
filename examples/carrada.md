@@ -1,0 +1,21 @@
+# CARRADA per-frame evaluation
+
+Arthur Ouaknine, Alasdair Newson, Julien Rebut, Florence Tupin and Patrick Pérez, “CARRADA Dataset: Camera and Automotive Radar with Range-Angle-Doppler Annotations”, ICPR 2020, pp. 5068–5075, [DOI 10.1109/ICPR48806.2021.9413181](https://doi.org/10.1109/ICPR48806.2021.9413181). The [upstream README](https://github.com/valeoai/carrada_dataset/blob/f3f9beb56f2a30eecd5a8c4af8c76035027e6f7d/README.md#licenses) specifies [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) for the data. The [project page](https://arthurouaknine.github.io/projects/carrada/) identifies the original 23 GB archive of radar, images and annotation tools. The source here is the [preprocessed mirror by paulchen2713](https://github.com/paulchen2713/CARRADA_Dataset/tree/87b0bd2961e95f7296fc78d7739845c08f2080b4). Its README explicitly warns of imperfect semi-automatic labels. The derived fixture examples/carrada.npz and corresponding per-frame annotations are shared under the same CC BY-NC-SA 4.0 terms.
+
+## Pinned inputs
+
+Use https://raw.githubusercontent.com/paulchen2713/CARRADA_Dataset/87b0bd2961e95f7296fc78d7739845c08f2080b4/ with the paths below. All three Git blobs were verified against their git object IDs. The conversion script tools/prepare_field.py rechecks SHA-256.
+
+| Remote path | Local filename | Git blob |
+| --- | --- | --- |
+| mats/100.zip | 100.zip | 2b0fc64f6f21f10a2a00e9e9e4b5738439f7f2d1 |
+| mats/7193.zip | 7193.zip | 312bb746c648dcc89e43c0a2a48309a6463293ae |
+| labels/0001-7193.zip | labels.zip | 085818c9e53cc4715f4bf6d8176a7912d36866f5 |
+
+Place the three archives in build/field and run python3 tools/prepare_field.py with SciPy installed to produce examples/carrada.npz. The offline test needs only NumPy. The conversion takes the peak over each contiguous 4 × 2 tile, rounds the result to 0.01 dB and stores signed 16-bit integers. It reads double precision RD arrays from N.mat variable rd_N, converts normalized boxes to bins from labels/N.txt and adds a numeric ID, the inferred session name and one absent-target slot when necessary. The arrays were reloaded and compared to the conversion result.
+
+## Interpretation
+
+The [mirror conversion code](https://github.com/paulchen2713/CARRADA_Dataset/blob/87b0bd2961e95f7296fc78d7739845c08f2080b4/scripts/convert_image.py) gives ordered session names and annotation counts at lines 29–39 and the global one-based counter in convert_mats. This places IDs 1–100 within the first 286 entries, 2019-09-16-12-52-12, and IDs 7101–7193 within the final 98 entries, 2020-02-28-13-15-36. The former is a subset of train.csv and the latter a subset of test.csv in the mirror. These are inferred session names. Frame IDs are mirror indices only. The mirror reads the keys of each sequence’s range_doppler_light.json and numbers the selected frames, losing the original keys. The zip entries and MAT headers carry conversion dates in March 2023. No source timestamps, source-frame or persistent object IDs are available here. Range labels jump from row 10 at ID 54 to row 230 at ID 55. Score each frame independently and avoid claims of uninterrupted tracks, timing or identity continuity. The samples comprise 100 boxes across 100 calibration frames and 115 boxes across 93 held-out frames. Every frame has at least one labelled object.
+
+RD is indexed by range row then Doppler column. Column 32 has its maximum at row 1 in all 193 frames. The [upstream coordinate code](https://github.com/valeoai/carrada_dataset/blob/f3f9beb56f2a30eecd5a8c4af8c76035027e6f7d/carrada_dataset/annotation_generators/rd_points_generator.py) specifies 0.1953125 m per row and 0.41968030701528203 m/s per column. Keep comparison in native bins. Treat inversion of [10 log10(power + 1)](https://github.com/valeoai/carrada_dataset/blob/f3f9beb56f2a30eecd5a8c4af8c76035027e6f7d/carrada_dataset/utils/transform_data.py) as an adapter convention as the official source notes different processing variants. Labels use array order [class, Doppler column, range row, Doppler width, range height] with an absent class of −1. This follows the actual archived files, which have horizontal coordinates quantized to 1/64 and vertical coordinates quantized to 1/256 and correspond to moving peaks. The mirror’s convert_label.py currently defaults to a different export format.

@@ -1,0 +1,49 @@
+{
+  "files": {
+    "firmware/dsp/cfar.c": {
+      "covered": 157,
+      "count": 162,
+      "percent": 96.91358024691358
+    },
+    "firmware/dsp/mitigation.h": {
+      "covered": 150,
+      "count": 156,
+      "percent": 96.15384615384616
+    },
+    "firmware/rt/guard.h": {
+      "covered": 42,
+      "count": 42,
+      "percent": 100.0
+    },
+    "firmware/tracking/kalman.c": {
+      "covered": 151,
+      "count": 164,
+      "percent": 92.07317073170732
+    }
+  },
+  "branch_percent": 95.41984732824427,
+  "fuzz": {
+    "seed": 1380140081,
+    "maps": 512,
+    "os_oracle_maps": 128,
+    "iq_frames": 256,
+    "tracker_updates": 8192,
+    "malformed_updates": 16384,
+    "descriptor_offsets": 65536,
+    "stationary_updates": 10000
+  },
+  "sanitizers": "ASan + UBSan",
+  "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+  "clang_analyzer": "PASS",
+  "cppcheck_level": "exhaustive",
+  "cppcheck_version": [
+    "Cppcheck 2.17.1"
+  ],
+  "cppcheck": "PASS",
+  "clang-tidy_version": [
+    "LLVM (http://llvm.org/):",
+    "  LLVM version 23.1.1",
+    "  Optimized build."
+  ],
+  "clang-tidy": "PASS"
+}
