@@ -1,0 +1,35 @@
+name: RadarCore v3 software qualification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  offline-after-setup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      PYTHON: python3
+      ARM_PREFIX: arm-none-eabi-
+      ARM_GDB: gdb-multiarch
+      QEMU_ARM: qemu-system-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi gdb-multiarch qemu-system-arm ninja-build clang cmake llvm clang-tidy cppcheck libclang-rt-dev
+          python3 -m pip install numpy==2.3.5
+          bash tools/fetch.sh
+      - run: make doctor test vectors smoke dsp-test detect-test stress measured qualify regression hybrid field analyze-arm demo
+      - run: REQUIRE_LINT=1 make quality
+      - run: python3 -B tools/reference.py --numpy-only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: software-qualification
+          path: |
+            evidence/*.json
+            evidence/build/manifest.json
+            evidence/runs/*/stats.json
+          retention-days: 14
